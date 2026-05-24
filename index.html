@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>斑馬謎題邏輯推理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            /* 背景與文字顏色交由 Tailwind 處理 */
+        }
+        /* 自定義選單樣式，確保在各瀏覽器看起來一致 */
+        select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 0.5rem center;
+            background-size: 1em;
+            padding-right: 2rem !important;
+        }
+        .dark select {
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f3f4f6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+        }
+        .clue-item {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .clue-item.crossed-out {
+            text-decoration: line-through;
+            color: #9ca3af; /* Tailwind text-gray-400 */
+        }
+        .dark .clue-item.crossed-out {
+            color: #6b7280; /* Tailwind text-gray-500 */
+        }
+        /* 美化卷軸 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8; 
+        }
+        .dark ::-webkit-scrollbar-track {
+            background: #374151; /* gray-700 */
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #4b5563; /* gray-600 */
+        }
+        .dark ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280; /* gray-500 */
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col p-4 md:p-8 bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100 transition-colors duration-200">
+
+    <header class="mb-6 text-center relative">
+        <button id="theme-toggle" class="absolute right-0 top-0 p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors focus:outline-none" title="切換深色/淺色模式">
+            <span id="theme-icon-light" class="hidden text-2xl">☀️</span>
+            <span id="theme-icon-dark" class="text-2xl">🌙</span>
+        </button>
+        <h1 class="text-3xl font-bold text-indigo-700 dark:text-indigo-400 mb-2 transition-colors">斑馬謎題邏輯推理</h1>
+        <p class="text-gray-600 dark:text-gray-400 transition-colors">運用邏輯與線索，找出所有的正確組合！</p>
+    </header>
+
+    <main class="max-w-6xl mx-auto w-full flex-grow flex flex-col lg:flex-row gap-6">
+        
+        <!-- 左側/上方：控制面板與線索區 -->
+        <section class="lg:w-1/3 flex flex-col gap-4">
+            
+            <!-- 控制面板 -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-md p-5 border border-gray-100 dark:border-gray-700 transition-colors">
+                <div class="flex flex-col gap-4">
+                    <div>
+                        <label for="difficulty" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 transition-colors">選擇難度</label>
+                        <select id="difficulty" class="w-full border border-gray-300 dark:border-gray-600 rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500 bg-gray-50 dark:bg-gray-700 dark:text-white transition-colors">
+                            <option value="easy">初級 (21-24 線索)</option>
+                            <option value="medium" selected>中級 (18-20 線索)</option>
+                            <option value="hard">高級 (16-17 線索)</option>
+                            <option value="expert">專家級 (14-15 線索)</option>
+                        </select>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="btn-generate" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-md transition duration-150 flex items-center justify-center gap-2 shadow-sm">
+                            <span>🔀</span> 生成新題目
+                        </button>
+                        <button id="btn-verify" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 px-4 rounded-md transition duration-150 flex items-center justify-center gap-2 shadow-sm">
+                            <span>✅</span> 驗證答案
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 線索區 -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-md p-5 border border-gray-100 dark:border-gray-700 flex-grow flex flex-col max-h-[600px] transition-colors">
+                <h2 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-3 border-b dark:border-gray-700 pb-2 transition-colors">調查線索</h2>
+                <div id="clues-container" class="overflow-y-auto pr-2 flex-grow space-y-2 text-sm md:text-base">
+                    <!-- 線索將動態插入此處 -->
+                    <div class="text-center text-gray-400 dark:text-gray-500 py-10 transition-colors">點擊「生成新題目」開始</div>
+                </div>
+                <div class="mt-4 text-xs text-gray-500 dark:text-gray-400 border-t dark:border-gray-700 pt-2 transition-colors">
+                    提示：點擊線索可將其劃掉以方便標記。
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 右側/下方：遊戲網格與屬性清單 -->
+        <section class="lg:w-2/3 flex flex-col gap-6">
+            
+            <!-- 遊戲網格 -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-md p-1 border border-gray-100 dark:border-gray-700 overflow-x-auto transition-colors">
+                <div class="min-w-[600px] p-4">
+                    <table class="w-full border-collapse" id="game-grid">
+                        <thead>
+                            <tr>
+                                <th class="w-1/6 p-2 bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-tl-lg text-gray-700 dark:text-gray-200 font-semibold text-center transition-colors">屬性 \ 房號</th>
+                                <th class="w-1/6 p-2 bg-indigo-50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-600 text-indigo-800 dark:text-indigo-300 font-bold text-center text-lg shadow-sm transition-colors">1 號房</th>
+                                <th class="w-1/6 p-2 bg-indigo-50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-600 text-indigo-800 dark:text-indigo-300 font-bold text-center text-lg shadow-sm transition-colors">2 號房</th>
+                                <th class="w-1/6 p-2 bg-indigo-50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-600 text-indigo-800 dark:text-indigo-300 font-bold text-center text-lg shadow-sm transition-colors">3 號房</th>
+                                <th class="w-1/6 p-2 bg-indigo-50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-600 text-indigo-800 dark:text-indigo-300 font-bold text-center text-lg shadow-sm transition-colors">4 號房</th>
+                                <th class="w-1/6 p-2 bg-indigo-50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-600 rounded-tr-lg text-indigo-800 dark:text-indigo-300 font-bold text-center text-lg shadow-sm transition-colors">5 號房</th>
+                            </tr>
+                        </thead>
+                        <tbody id="grid-body">
+                            <!-- 網格列將動態生成 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 屬性速查清單 -->
+            <div class="bg-white dark:bg-gray-800 rounded-xl shadow-md p-5 border border-gray-100 dark:border-gray-700 transition-colors">
+                <h3 class="text-lg font-bold text-gray-800 dark:text-gray-100 mb-3 border-b dark:border-gray-700 pb-2 transition-colors">屬性速查清單</h3>
+                <div id="attributes-list" class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                    <!-- 屬性清單將動態生成 -->
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- 訊息彈窗 -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 transition-opacity">
+        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 max-w-sm w-full mx-4 transform scale-95 transition-all" id="modal-content">
+            <div class="text-center">
+                <div id="modal-icon" class="text-5xl mb-4"></div>
+                <h3 id="modal-title" class="text-2xl font-bold mb-2 dark:text-gray-100 transition-colors"></h3>
+                <p id="modal-message" class="text-gray-600 dark:text-gray-300 mb-6 transition-colors"></p>
+                <button id="btn-modal-close" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-md transition duration-150">
+                    確定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 加載提示 -->
+    <div id="loading-overlay" class="fixed inset-0 bg-white dark:bg-gray-900 bg-opacity-80 dark:bg-opacity-80 hidden items-center justify-center z-40 transition-colors">
+        <div class="flex flex-col items-center">
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 dark:border-indigo-400 mb-4"></div>
+            <p class="text-indigo-800 dark:text-indigo-300 font-medium text-lg transition-colors">正在推演唯一解謎題，請稍候...</p>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-2 transition-colors">高難度可能需要幾秒鐘</p>
+        </div>
+    </div>
+
+    <script>
+        // --- 核心資料定義 ---
+        const CATEGORIES = ['顏色', '國籍', '飲料', '寵物', '嗜好'];
+        const ATTRIBUTES = {
+            '顏色': ['紅色', '綠色', '白色', '黃色', '藍色'],
+            '國籍': ['英國人', '瑞典人', '丹麥人', '挪威人', '德國人'],
+            '飲料': ['茶', '咖啡', '牛奶', '啤酒', '水'],
+            '寵物': ['狗', '貓', '馬', '鳥', '魚'],
+            '嗜好': ['看書', '畫畫', '音樂', '下棋', '釣魚']
+        };
+
+        // 線索圖示與前綴
+        const CLUE_TYPES = {
+            ABSOLUTE: '📍 ',
+            SAME_HOUSE: '＝ ',
+            NEIGHBOR: '↔ ',
+            LEFT_RIGHT: '⬅ ' // A在B左邊 (不一定相鄰)
+        };
+
+        // 難度設定 (目標線索數量)
+        const DIFFICULTY_SETTINGS = {
+            'easy': { min: 21, max: 24, maxAttempts: 50 },
+            'medium': { min: 18, max: 20, maxAttempts: 100 },
+            'hard': { min: 16, max: 17, maxAttempts: 200 },
+            'expert': { min: 14, max: 15, maxAttempts: 300 } // 專家級可能需要較長時間生成
+        };
+
+        // 系統狀態
+        let currentSolution = null; // 儲存目前的絕對正確答案矩陣 [categoryIndex][houseIndex] = attrIndex
+        let currentClues = [];      // 儲存目前的線索列表
+        let isGenerating = false;
+
+        // DOM 元素
+        const domElements = {
+            themeToggle: document.getElementById('theme-toggle'),
+            themeIconLight: document.getElementById('theme-icon-light'),
+            themeIconDark: document.getElementById('theme-icon-dark'),
+            gridBody: document.getElementById('grid-body'),
+            cluesContainer: document.getElementById('clues-container'),
+            attributesList: document.getElementById('attributes-list'),
+            btnGenerate: document.getElementById('btn-generate'),
+            btnVerify: document.getElementById('btn-verify'),
+            difficultySelect: document.getElementById('difficulty'),
+            modalBackdrop: document.getElementById('modal-backdrop'),
+            modalContent: document.getElementById('modal-content'),
+            modalIcon: document.getElementById('modal-icon'),
+            modalTitle: document.getElementById('modal-title'),
+            modalMessage: document.getElementById('modal-message'),
+            btnModalClose: document.getElementById('btn-modal-close'),
+            loadingOverlay: document.getElementById('loading-overlay')
+        };
+
+        // --- 初始化 UI ---
+        function initUI() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            if (savedTheme === 'dark') {
+                document.documentElement.classList.add('dark');
+                domElements.themeIconLight.classList.remove('hidden');
+                domElements.themeIconDark.classList.add('hidden');
+            }
+            
+            domElements.themeToggle.addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+                const isDark = document.documentElement.classList.contains('dark');
+                localStorage.setItem('theme', isDark ? 'dark' : 'light');
+                
+                if (isDark) {
+                    domElements.themeIconLight.classList.remove('hidden');
+                    domElements.themeIconDark.classList.add('hidden');
+                } else {
+                    domElements.themeIconLight.classList.add('hidden');
+                    domElements.themeIconDark.classList.remove('hidden');
+                }
+            });
+
+            CATEGORIES.forEach((category, catIdx) => {
+                const tr = document.createElement('tr');
+                tr.className = catIdx % 2 === 0 ? 'bg-white dark:bg-gray-800 transition-colors' : 'bg-gray-50 dark:bg-gray-800/70 transition-colors';
+                
+                const th = document.createElement('th');
+                th.className = 'p-3 border border-gray-300 dark:border-gray-600 text-left text-gray-700 dark:text-gray-300 font-medium whitespace-nowrap transition-colors';
+                th.textContent = category;
+                tr.appendChild(th);
+
+                for (let houseIdx = 0; houseIdx < 5; houseIdx++) {
+                    const td = document.createElement('td');
+                    td.className = 'p-2 border border-gray-300 dark:border-gray-600 transition-colors';
+                    
+                    const select = document.createElement('select');
+                    select.className = 'w-full p-2 border border-gray-300 dark:border-gray-600 rounded focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-transparent dark:text-white cursor-pointer disabled:bg-gray-100 disabled:dark:bg-gray-700 disabled:cursor-not-allowed transition-colors';
+                    select.dataset.category = catIdx;
+                    select.dataset.house = houseIdx;
+                    
+                    // 加入預設空選項
+                    const defaultOption = document.createElement('option');
+                    defaultOption.value = '';
+                    defaultOption.textContent = '-- 選擇 --';
+                    select.appendChild(defaultOption);
+
+                    // 加入該類別的選項
+                    ATTRIBUTES[category].forEach((attr, attrIdx) => {
+                        const option = document.createElement('option');
+                        option.value = attrIdx;
+                        option.textContent = attr;
+                        select.appendChild(option);
+                    });
+
+                    // 防止選擇重複項目 (簡易 UX 輔助，非干擾模式要求，但有助於基本操作)
+                    select.addEventListener('change', handleSelectChange);
+
+                    td.appendChild(select);
+                    tr.appendChild(td);
+                }
+                domElements.gridBody.appendChild(tr);
+            });
+
+            CATEGORIES.forEach(category => {
+                const div = document.createElement('div');
+                div.className = 'flex flex-col';
+                
+                const h4 = document.createElement('h4');
+                h4.className = 'font-semibold text-indigo-700 dark:text-indigo-400 mb-1 border-b border-indigo-100 dark:border-gray-700 pb-1 text-sm transition-colors';
+                h4.textContent = category;
+                div.appendChild(h4);
+
+                const ul = document.createElement('ul');
+                ul.className = 'text-sm text-gray-600 dark:text-gray-400 space-y-1 transition-colors';
+                ATTRIBUTES[category].forEach(attr => {
+                    const li = document.createElement('li');
+                    li.textContent = attr;
+                    ul.appendChild(li);
+                });
+                div.appendChild(ul);
+                
+                domElements.attributesList.appendChild(div);
+            });
+
+            // 事件綁定
+            domElements.btnGenerate.addEventListener('click', generateNewPuzzle);
+            domElements.btnVerify.addEventListener('click', verifyAnswer);
+            domElements.btnModalClose.addEventListener('click', closeModal);
+            
+            // 初始鎖定驗證按鈕
+            domElements.btnVerify.disabled = true;
+            domElements.btnVerify.classList.add('opacity-50', 'cursor-not-allowed');
+            // 停用所有 select
+            document.querySelectorAll('select[data-category]').forEach(s => s.disabled = true);
+        }
+
+        // --- 互動邏輯 ---
+        function handleSelectChange(e) {
+            const select = e.target;
+            const catIdx = select.dataset.category;
+            const value = select.value;
+
+            // 如果選了空值，直接返回
+            if (value === '') return;
+
+            // 檢查同一列是否有重複選擇，若有則清空另一個
+            const rowSelects = document.querySelectorAll(`select[data-category="${catIdx}"]`);
+            rowSelects.forEach(s => {
+                if (s !== select && s.value === value) {
+                    s.value = '';
+                }
+            });
+        }
+
+        function toggleClueStrikeout(e) {
+            const clueElement = e.currentTarget;
+            clueElement.classList.toggle('crossed-out');
+            
+            // 加入微小的點擊動畫
+            clueElement.style.transform = 'scale(0.98)';
+            setTimeout(() => {
+                clueElement.style.transform = 'scale(1)';
+            }, 100);
+        }
+
+        function showModal(title, message, isSuccess) {
+            domElements.modalTitle.textContent = title;
+            domElements.modalMessage.textContent = message;
+            
+            if (isSuccess) {
+                domElements.modalIcon.textContent = '🎉';
+                domElements.modalTitle.classList.add('text-emerald-600');
+                domElements.modalTitle.classList.remove('text-red-600');
+                domElements.btnModalClose.className = 'w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 px-4 rounded-md transition duration-150';
+            } else {
+                domElements.modalIcon.textContent = '🤔';
+                domElements.modalTitle.classList.add('text-red-600');
+                domElements.modalTitle.classList.remove('text-emerald-600');
+                domElements.btnModalClose.className = 'w-full bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md transition duration-150';
+            }
+
+            domElements.modalBackdrop.classList.remove('hidden');
+            domElements.modalBackdrop.classList.add('flex');
+            
+            // 動畫
+            setTimeout(() => {
+                domElements.modalContent.classList.remove('scale-95');
+                domElements.modalContent.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            domElements.modalContent.classList.remove('scale-100');
+            domElements.modalContent.classList.add('scale-95');
+            
+            setTimeout(() => {
+                domElements.modalBackdrop.classList.add('hidden');
+                domElements.modalBackdrop.classList.remove('flex');
+            }, 150); // 對應 transition 時間
+        }
+
+        function clearGrid() {
+            document.querySelectorAll('select[data-category]').forEach(s => {
+                s.value = '';
+                s.disabled = false; // 生成新題目後啟用
+            });
+        }
+
+        function renderClues(clues) {
+            domElements.cluesContainer.innerHTML = '';
+            clues.forEach(clue => {
+                const div = document.createElement('div');
+                div.className = 'clue-item p-3 bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 rounded-lg shadow-sm hover:bg-gray-100 hover:dark:bg-gray-700 hover:border-gray-300 hover:dark:border-gray-500 transition-colors';
+                
+                // 將線索文字中的圖示特別標示
+                let prefix = '';
+                let text = clue.text;
+                
+                for(const key in CLUE_TYPES) {
+                    if (text.startsWith(CLUE_TYPES[key])) {
+                        prefix = CLUE_TYPES[key];
+                        text = text.substring(prefix.length);
+                        break;
+                    }
+                }
+
+                div.innerHTML = `<span class="font-bold text-indigo-600 dark:text-indigo-400 mr-1 transition-colors">${prefix}</span><span class="text-gray-800 dark:text-gray-200 transition-colors">${text}</span>`;
+                div.addEventListener('click', toggleClueStrikeout);
+                domElements.cluesContainer.appendChild(div);
+            });
+        }
+
+        // --- 核心邏輯：逆向生成法 ---
+        
+        // 工具：隨機打亂陣列 (Fisher-Yates)
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex !== 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        // 1. 生成完整正確的解答矩陣
+        function generateSolutionMatrix() {
+            const matrix = [];
+            for (let i = 0; i < 5; i++) {
+                // 每種類別包含 0-4 的索引，並打亂順序分配給 5 棟房子
+                matrix.push(shuffle([0, 1, 2, 3, 4]));
+            }
+            return matrix;
+        }
+
+        // 2. 根據解答矩陣建立所有可能的真實線索池
+        function generateCluePool(matrix) {
+            const pool = [];
+            
+            // 尋找某個屬性在哪棟房子
+            const findHouse = (catIdx, attrIdx) => matrix[catIdx].indexOf(attrIdx);
+
+            // 輔助函式：取得屬性名稱
+            const getAttrName = (cIdx, aIdx) => ATTRIBUTES[CATEGORIES[cIdx]][aIdx];
+
+            for (let c1 = 0; c1 < 5; c1++) {
+                for (let a1 = 0; a1 < 5; a1++) {
+                    const house1 = findHouse(c1, a1);
+                    const name1 = getAttrName(c1, a1);
+
+                    // 類型 1: 📍 絕對位置
+                    pool.push({
+                        type: 'ABSOLUTE',
+                        c1, a1, h: house1,
+                        text: `${CLUE_TYPES.ABSOLUTE}${name1}在 ${house1 + 1} 號房。`,
+                        weight: 1 // 用於後續抽籤機率
+                    });
+
+                    for (let c2 = 0; c2 < 5; c2++) {
+                        if (c1 === c2) continue; // 不與自己類別比較
+                        
+                        for (let a2 = 0; a2 < 5; a2++) {
+                            const house2 = findHouse(c2, a2);
+                            const name2 = getAttrName(c2, a2);
+
+                            // 類型 2: ＝ 同屬性 (同在一棟房)
+                            if (house1 === house2 && c1 < c2) { // c1 < c2 避免重複 (A同B, B同A)
+                                pool.push({
+                                    type: 'SAME_HOUSE',
+                                    c1, a1, c2, a2,
+                                    text: `${CLUE_TYPES.SAME_HOUSE}${name1}和${name2}在同一棟房。`,
+                                    weight: 3
+                                });
+                            }
+
+                            // 類型 3: ↔ 鄰居 (相鄰的兩間房)
+                            if (Math.abs(house1 - house2) === 1 && c1 < c2) { // 這裡也加 c1<c2 稍微減少重複，雖然概念不同但池子夠大
+                                pool.push({
+                                    type: 'NEIGHBOR',
+                                    c1, a1, c2, a2,
+                                    text: `${CLUE_TYPES.NEIGHBOR}${name1}在${name2}的隔壁。`,
+                                    weight: 4
+                                });
+                            }
+
+                            // 類型 4: ⬅ 左右順序 (A在B的左邊，不一定相鄰)
+                            if (house1 < house2) {
+                                // 為了遊戲體驗，限制左邊線索不要太多且描述清楚
+                                // 這裡特化一個「緊鄰左邊」的線索，原版斑馬謎題中常見 "綠房在白房左邊" 通常指緊鄰
+                                if (house2 - house1 === 1) {
+                                    pool.push({
+                                        type: 'LEFT_RIGHT_ADJACENT',
+                                        c1, a1, c2, a2,
+                                        text: `${CLUE_TYPES.LEFT_RIGHT}${name1}在${name2}的左邊(相鄰)。`,
+                                        weight: 4
+                                    });
+                                } else {
+                                     pool.push({
+                                        type: 'LEFT_RIGHT_ANY',
+                                        c1, a1, c2, a2,
+                                        text: `${CLUE_TYPES.LEFT_RIGHT}${name1}在${name2}的左邊(不一定相鄰)。`,
+                                        weight: 2
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return pool;
+        }
+
+        // 3. 求解器：驗證給定線索組合是否具備「唯一解」
+        // 使用簡單的回溯法 (Backtracking)
+        function countSolutions(clues, maxSolutionsToFind = 2) {
+            let solutionsCount = 0;
+            // gridState[category][house] = attributeIndex (0-4), 尚未填寫為 -1
+            let gridState = Array(5).fill(null).map(() => Array(5).fill(-1));
+            
+            // 檢查當前狀態是否違反任何線索
+            function isValid(c) {
+                // 檢查是否每個分類在房子裡沒有重複的屬性
+                for (let i = 0; i < 5; i++) {
+                    const seen = new Set();
+                    for(let j=0; j<5; j++) {
+                        if(gridState[i][j] !== -1) {
+                            if(seen.has(gridState[i][j])) return false;
+                            seen.add(gridState[i][j]);
+                        }
+                    }
+                }
+
+                for (const clue of c) {
+                    if (clue.type === 'ABSOLUTE') {
+                        // 📍 絕對位置: c1, a1 在 house h
+                        const currentAttr = gridState[clue.c1][clue.h];
+                        if (currentAttr !== -1 && currentAttr !== clue.a1) return false;
+                        
+                        // 確認 a1 沒有被放在其他房子
+                        for(let h=0; h<5; h++){
+                            if(h !== clue.h && gridState[clue.c1][h] === clue.a1) return false;
+                        }
+                    } 
+                    else if (clue.type === 'SAME_HOUSE') {
+                        // ＝ 同屬性: c1,a1 和 c2,a2 同房
+                        // 尋找 a1 和 a2 在哪裡
+                        let h1 = -1, h2 = -1;
+                        for(let h=0; h<5; h++) {
+                            if(gridState[clue.c1][h] === clue.a1) h1 = h;
+                            if(gridState[clue.c2][h] === clue.a2) h2 = h;
+                        }
+                        // 如果兩者都確定了位置，但不在同一個，則錯誤
+                        if (h1 !== -1 && h2 !== -1 && h1 !== h2) return false;
+                        
+                        // 如果只確定一個，檢查另一個對應位置是否已經被其他屬性佔據
+                        if (h1 !== -1 && gridState[clue.c2][h1] !== -1 && gridState[clue.c2][h1] !== clue.a2) return false;
+                        if (h2 !== -1 && gridState[clue.c1][h2] !== -1 && gridState[clue.c1][h2] !== clue.a1) return false;
+                    }
+                    else if (clue.type === 'NEIGHBOR') {
+                        // ↔ 鄰居: c1,a1 和 c2,a2 相鄰
+                        let h1 = -1, h2 = -1;
+                        for(let h=0; h<5; h++) {
+                            if(gridState[clue.c1][h] === clue.a1) h1 = h;
+                            if(gridState[clue.c2][h] === clue.a2) h2 = h;
+                        }
+                        if (h1 !== -1 && h2 !== -1 && Math.abs(h1 - h2) !== 1) return false;
+                    }
+                    else if (clue.type === 'LEFT_RIGHT_ADJACENT') {
+                        // 緊鄰左邊
+                        let h1 = -1, h2 = -1;
+                        for(let h=0; h<5; h++) {
+                            if(gridState[clue.c1][h] === clue.a1) h1 = h;
+                            if(gridState[clue.c2][h] === clue.a2) h2 = h;
+                        }
+                        if (h1 !== -1 && h2 !== -1 && (h2 - h1 !== 1)) return false;
+                    }
+                    else if (clue.type === 'LEFT_RIGHT_ANY') {
+                        // 左邊 (不相鄰)
+                        let h1 = -1, h2 = -1;
+                        for(let h=0; h<5; h++) {
+                            if(gridState[clue.c1][h] === clue.a1) h1 = h;
+                            if(gridState[clue.c2][h] === clue.a2) h2 = h;
+                        }
+                        if (h1 !== -1 && h2 !== -1 && (h1 >= h2)) return false;
+                    }
+                }
+                return true;
+            }
+
+            function solve(cellIndex) {
+                if (solutionsCount >= maxSolutionsToFind) return; // 提早結束
+                
+                if (cellIndex === 25) { // 5x5 格子填滿
+                    // 最終再驗證一次確保無誤 (其實前面剪枝過應該不用，但保險)
+                    if (isValid(clues)) {
+                        solutionsCount++;
+                    }
+                    return;
+                }
+
+                const catIdx = Math.floor(cellIndex / 5);
+                const houseIdx = cellIndex % 5;
+
+                for (let attrIdx = 0; attrIdx < 5; attrIdx++) {
+                    gridState[catIdx][houseIdx] = attrIdx;
+                    
+                    if (isValid(clues)) {
+                        solve(cellIndex + 1);
+                    }
+                    
+                    gridState[catIdx][houseIdx] = -1; // 回溯
+                }
+            }
+
+            // 為了加速，我們可以先處理絕對位置線索來初始化 gridState
+            for (const clue of clues) {
+                if (clue.type === 'ABSOLUTE') {
+                    if (gridState[clue.c1][clue.h] !== -1 && gridState[clue.c1][clue.h] !== clue.a1) {
+                         return 0; // 矛盾
+                    }
+                    gridState[clue.c1][clue.h] = clue.a1;
+                }
+            }
+            // 驗證初始絕對位置是否合法
+            if(!isValid(clues)) return 0;
+
+            solve(0);
+            return solutionsCount;
+        }
+
+        // 4. 生成謎題主函數 (非同步避免卡死 UI)
+        async function createPuzzle(difficulty) {
+            return new Promise((resolve) => {
+                // 使用 setTimeout 讓 UI 先更新 (顯示 Loading)
+                setTimeout(() => {
+                    const settings = DIFFICULTY_SETTINGS[difficulty];
+                    let attempts = 0;
+                    let finalClues = null;
+                    let finalSolution = null;
+
+                    while (attempts < settings.maxAttempts && !finalClues) {
+                        attempts++;
+                        const matrix = generateSolutionMatrix();
+                        const pool = generateCluePool(matrix);
+                        
+                        // 根據難度調整抽取權重
+                        let weightedPool = [];
+                        pool.forEach(clue => {
+                            let weight = clue.weight;
+                            if (difficulty === 'hard' || difficulty === 'expert') {
+                                if (clue.type === 'ABSOLUTE') weight = 0.2; // 減少絕對提示
+                                if (clue.type === 'LEFT_RIGHT_ANY') weight = 5; // 增加相對提示
+                            }
+                            if (difficulty === 'easy') {
+                                if (clue.type === 'ABSOLUTE') weight = 5;
+                            }
+                            for(let i=0; i<weight*10; i++) weightedPool.push(clue);
+                        });
+
+                        // 隨機抽取過量線索作為初始集合 (例如 25-30個)
+                        let currentSet = [];
+                        let tempPool = [...weightedPool];
+                        
+                        // 先確保所有類別和屬性至少被提到一次 (這很重要，否則會多解)
+                        let mentionedAttrs = new Set();
+                        
+                        // 隨機抽直到夠數量
+                        while(currentSet.length < 30 && tempPool.length > 0) {
+                            const rIdx = Math.floor(Math.random() * tempPool.length);
+                            const selected = tempPool[rIdx];
+                            
+                            // 避免重複線索
+                            if(!currentSet.find(c => c.text === selected.text)) {
+                                currentSet.push(selected);
+                                mentionedAttrs.add(`${selected.c1}-${selected.a1}`);
+                                if(selected.c2 !== undefined) mentionedAttrs.add(`${selected.c2}-${selected.a2}`);
+                            }
+                            tempPool.splice(rIdx, 1);
+                        }
+
+                        // 削弱法 (Minimization): 嘗試移除線索，只要仍然只有1個解，就繼續移除
+                        // 打亂 currentSet 的順序再開始拔除
+                        currentSet = shuffle(currentSet);
+                        
+                        let i = 0;
+                        while (i < currentSet.length) {
+                            // 如果目前數量已經小於等於目標最小值，就不再拔除
+                            if (currentSet.length <= settings.min) break;
+
+                            const testSet = [...currentSet];
+                            testSet.splice(i, 1); // 嘗試移除第 i 個
+
+                            // 檢查移除後是否仍為唯一解
+                            const solutions = countSolutions(testSet, 2);
+                            
+                            if (solutions === 1) {
+                                // 移除成功，保持唯一解
+                                currentSet = testSet;
+                                // 注意：i 不前進，因為陣列縮短了，原本 i+1 的元素現在在 i
+                            } else {
+                                // 移除失敗，會導致多解或無解(理論上不會無解)，保留該線索
+                                i++;
+                            }
+                        }
+
+                        // 檢查最終數量是否落在目標區間
+                        if (currentSet.length >= settings.min && currentSet.length <= settings.max) {
+                            // 再次確認唯一解，策萬全
+                            if(countSolutions(currentSet, 2) === 1) {
+                                finalClues = shuffle(currentSet); // 打亂線索顯示順序
+                                finalSolution = matrix;
+                            }
+                        }
+                    }
+
+                    // 如果經過多次嘗試還是失敗(機率低，但在嚴格限制下可能發生)，放寬條件或返回一個保底生成的
+                    if (!finalClues) {
+                        console.warn(`無法在 ${settings.maxAttempts} 次內生成完美符合 ${difficulty} 難度的題目，退回較簡單設定。`);
+                        // 遞迴調用較低難度或直接給一個保底陣列，這裡為了展示穩定性，我們重新跑一次 medium
+                        if(difficulty !== 'easy') {
+                            resolve(createPuzzle('easy'));
+                            return;
+                        } else {
+                            // 真的生不出來(極端情況)，給假資料防崩潰 (實際情況中應該優化算法確保生成)
+                            resolve(null);
+                            return;
+                        }
+                    }
+
+                    resolve({ solution: finalSolution, clues: finalClues });
+                }, 100); // 讓 UI 有時間渲染 loading 畫面
+            });
+        }
+
+        async function generateNewPuzzle() {
+            if (isGenerating) return;
+            
+            isGenerating = true;
+            domElements.btnGenerate.disabled = true;
+            domElements.loadingOverlay.classList.remove('hidden');
+            domElements.loadingOverlay.classList.add('flex');
+            
+            const difficulty = domElements.difficultySelect.value;
+            
+            try {
+                const puzzleData = await createPuzzle(difficulty);
+                
+                if (puzzleData) {
+                    currentSolution = puzzleData.solution;
+                    currentClues = puzzleData.clues;
+                    
+                    clearGrid();
+                    renderClues(currentClues);
+                    
+                    domElements.btnVerify.disabled = false;
+                    domElements.btnVerify.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    showModal('生成失敗', '抱歉，生成題目時發生錯誤，請再試一次。', false);
+                }
+            } catch (error) {
+                console.error("生成錯誤:", error);
+                showModal('發生錯誤', '生成謎題時發生未預期的錯誤。', false);
+            } finally {
+                isGenerating = false;
+                domElements.btnGenerate.disabled = false;
+                domElements.loadingOverlay.classList.add('hidden');
+                domElements.loadingOverlay.classList.remove('flex');
+            }
+        }
+
+        function verifyAnswer() {
+            if (!currentSolution) return;
+
+            let isAllFilled = true;
+            let isCorrect = true;
+
+            const selects = document.querySelectorAll('select[data-category]');
+            
+            selects.forEach(select => {
+                const catIdx = parseInt(select.dataset.category);
+                const houseIdx = parseInt(select.dataset.house);
+                const selectedValue = select.value;
+
+                if (selectedValue === '') {
+                    isAllFilled = false;
+                    return; // 提早結束這個迴圈
+                }
+
+                // 檢查是否與背景答案一致
+                // 背景答案結構： currentSolution[categoryIndex][houseIndex] = attrIndex
+                if (parseInt(selectedValue) !== currentSolution[catIdx][houseIdx]) {
+                    isCorrect = false;
+                }
+            });
+
+            if (!isAllFilled) {
+                showModal('尚有空缺', '請填滿所有格子後再進行驗證！', false);
+                return;
+            }
+
+            if (isCorrect) {
+                showModal('挑戰成功！', '太厲害了！你的邏輯推理完全正確！', true);
+            } else {
+                showModal('尚有錯誤', '盤面中似乎有推導錯誤的地方，請再仔細檢查線索！', false);
+            }
+        }
+
+        // --- 啟動程式 ---
+        window.onload = () => {
+            initUI();
+            // 自動生成一題中級
+            generateNewPuzzle();
+        };
+
+    </script>
+</body>
+</html>
